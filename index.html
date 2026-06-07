@@ -1,0 +1,1138 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AF 抗凝血決策輔助系統</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --surface2: #f0f2f8;
+    --border: rgba(0,0,0,0.08);
+    --text: #1a1f30;
+    --muted: #6b7694;
+    --accent: #2563eb;
+    --accent2: #7c3aed;
+    --danger: #dc2626;
+    --warn: #d97706;
+    --success: #059669;
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Sans', sans-serif;
+    min-height: 100vh;
+    padding: 0 0 80px;
+  }
+
+  /* ── Header ── */
+  header {
+    padding: 36px 40px 28px;
+    border-bottom: 1px solid var(--border);
+    background: linear-gradient(135deg, #eef2ff 0%, #f4f6fa 100%);
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    top: -60px; right: -60px;
+    width: 280px; height: 280px;
+    background: radial-gradient(circle, rgba(37,99,235,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  header h1 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.9rem;
+    letter-spacing: -0.5px;
+    color: #1a1f30;
+  }
+  header h1 span { color: var(--accent); }
+  header p {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 6px;
+    font-weight: 300;
+  }
+  .badge-row { display:flex; gap:8px; margin-top:14px; flex-wrap:wrap; }
+  .badge {
+    font-size: 0.72rem; font-weight: 500; letter-spacing: 0.5px;
+    padding: 3px 10px; border-radius: 20px;
+    background: rgba(0,0,0,0.05);
+    border: 1px solid rgba(0,0,0,0.1);
+    color: var(--muted);
+  }
+  .badge.blue { color: var(--accent); border-color: rgba(37,99,235,0.3); background: rgba(37,99,235,0.08); }
+  .badge.purple { color: #7c3aed; border-color: rgba(124,58,237,0.3); background: rgba(124,58,237,0.08); }
+
+  /* ── Main layout ── */
+  .container { max-width: 860px; margin: 0 auto; padding: 0 20px; }
+
+  /* ── Section card ── */
+  .section-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    margin-top: 24px;
+    overflow: hidden;
+    transition: box-shadow 0.3s;
+  }
+  .section-card:hover { box-shadow: 0 0 0 1px rgba(79,156,249,0.15); }
+
+  .section-header {
+    display: flex; align-items: center; gap: 12px;
+    padding: 18px 24px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    cursor: pointer;
+    user-select: none;
+  }
+  .section-header:hover { background: #e8ecf5; }
+  .step-num {
+    width: 28px; height: 28px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.78rem; font-weight: 600;
+    flex-shrink: 0;
+  }
+  .step-num.blue { background: rgba(37,99,235,0.1); color: var(--accent); border: 1px solid rgba(37,99,235,0.25); }
+  .step-num.purple { background: rgba(124,58,237,0.1); color: #7c3aed; border: 1px solid rgba(124,58,237,0.25); }
+  .step-num.teal { background: rgba(5,150,105,0.1); color: var(--success); border: 1px solid rgba(5,150,105,0.25); }
+
+  .section-header h2 {
+    font-size: 0.95rem; font-weight: 600; flex: 1;
+    letter-spacing: -0.2px;
+  }
+  .section-header p { font-size: 0.78rem; color: var(--muted); }
+  .chevron {
+    color: var(--muted); font-size: 1rem;
+    transition: transform 0.25s;
+  }
+  .section-card.collapsed .chevron { transform: rotate(-90deg); }
+  .section-card.collapsed .section-body { display: none; }
+
+  .section-body { padding: 24px; }
+
+  /* ── Input grid ── */
+  .input-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media(max-width:560px) { .input-grid { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label {
+    font-size: 0.78rem; font-weight: 500; color: var(--muted);
+    letter-spacing: 0.3px;
+  }
+  .field label span { color: var(--accent); font-size: 0.7rem; margin-left: 4px; }
+
+  input[type=number], select {
+    background: #f8faff;
+    border: 1px solid rgba(0,0,0,0.12);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 0.9rem;
+    padding: 10px 14px;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    width: 100%;
+  }
+  input[type=number]:focus, select:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgba(37,99,235,0.1);
+  }
+  select option { background: #fff; color: #1a1f30; }
+
+  /* CrCl display */
+  .ccr-display {
+    margin-top: 16px; padding: 14px 18px;
+    background: #f0f4ff;
+    border: 1px solid rgba(37,99,235,0.15);
+    border-radius: 10px;
+    display: flex; align-items: center; gap: 12px;
+  }
+  .ccr-label { font-size: 0.78rem; color: var(--muted); }
+  .ccr-value { font-family: 'DM Serif Display', serif; font-size: 1.5rem; color: var(--accent); }
+  .ccr-unit { font-size: 0.75rem; color: var(--muted); }
+  .ccr-note { font-size: 0.72rem; color: var(--muted); margin-left: auto; font-style: italic; }
+
+  /* ── Checkbox grid ── */
+  .cb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  @media(max-width:560px) { .cb-grid { grid-template-columns: 1fr; } }
+
+  .cb-item {
+    display: flex; align-items: flex-start; gap: 10px;
+    padding: 12px 14px;
+    background: #f8faff;
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 10px;
+    cursor: pointer;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .cb-item:hover { border-color: rgba(0,0,0,0.18); background: #f0f4ff; }
+  .cb-item.checked { border-color: var(--accent); background: rgba(37,99,235,0.05); }
+  .cb-item.checked-purple { border-color: #7c3aed; background: rgba(124,58,237,0.05); }
+  .cb-item.checked-warn { border-color: var(--warn); background: rgba(217,119,6,0.05); }
+  .cb-item.auto-locked { opacity: 0.8; cursor: default; }
+  .cb-item.auto-locked:hover { border-color: var(--accent); background: rgba(37,99,235,0.05); }
+  .auto-tag {
+    font-size: 0.62rem; font-weight: 600; padding: 1px 6px;
+    border-radius: 4px; margin-left: 6px;
+    background: rgba(5,150,105,0.12); color: #059669;
+    vertical-align: middle;
+  }
+
+  .cb-box {
+    width: 18px; height: 18px; border-radius: 5px;
+    border: 1.5px solid rgba(0,0,0,0.2);
+    flex-shrink: 0; margin-top: 1px;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s, border-color 0.2s;
+    background: #fff;
+  }
+  .cb-item.checked .cb-box { background: var(--accent); border-color: var(--accent); }
+  .cb-item.checked-purple .cb-box { background: #7c3aed; border-color: #7c3aed; }
+  .cb-item.checked-warn .cb-box { background: var(--warn); border-color: var(--warn); }
+  .cb-item.auto-locked {
+    opacity: 0.75;
+    cursor: default;
+  }
+  .cb-item.auto-locked:hover { border-color: var(--accent); background: rgba(37,99,235,0.05); }
+  .cb-check { color: #fff; font-size: 0.65rem; display:none; }
+  .cb-item.checked .cb-check,
+  .cb-item.checked-purple .cb-check,
+  .cb-item.checked-warn .cb-check { display:block; }
+
+  .cb-text { flex:1; }
+  .cb-text strong { font-size: 0.83rem; font-weight: 600; display: block; color: #1a1f30; }
+  .cb-text small { font-size: 0.72rem; color: var(--muted); line-height: 1.4; }
+  .cb-tag {
+    font-size: 0.65rem; font-weight: 600; padding: 1px 6px;
+    border-radius: 4px; margin-left: 6px; vertical-align: middle;
+  }
+  .tag-c { background: rgba(37,99,235,0.12); color: #1d4ed8; }
+  .tag-h { background: rgba(217,119,6,0.12); color: #b45309; }
+  .tag-ch { background: rgba(124,58,237,0.12); color: #6d28d9; }
+
+  /* ── Section divider ── */
+  .sub-heading {
+    font-size: 0.7rem; font-weight: 600; letter-spacing: 1px;
+    text-transform: uppercase; color: #94a3b8;
+    margin: 20px 0 10px;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .sub-heading::after { content:''; flex:1; height:1px; background: rgba(0,0,0,0.08); }
+
+  /* ── Calculate button ── */
+  .calc-btn {
+    margin-top: 28px;
+    width: 100%;
+    padding: 16px;
+    background: linear-gradient(135deg, #3a7bd5, #4f9cf9);
+    border: none; border-radius: 10px;
+    color: #fff; font-family: inherit;
+    font-size: 1rem; font-weight: 600;
+    cursor: pointer;
+    letter-spacing: -0.2px;
+    transition: opacity 0.2s, transform 0.1s, box-shadow 0.2s;
+    box-shadow: 0 4px 20px rgba(79,156,249,0.3);
+  }
+  .calc-btn:hover { opacity: 0.9; box-shadow: 0 6px 28px rgba(79,156,249,0.45); }
+  .calc-btn:active { transform: scale(0.99); }
+
+  /* ── Results ── */
+  #results { display: none; }
+  #results.show { display: block; }
+
+  .results-header {
+    margin-top: 32px;
+    padding: 0 4px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .results-header h2 {
+    font-family: 'DM Serif Display', serif;
+    font-size: 1.3rem; color: #fff;
+  }
+  .results-header .dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--success);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+  .score-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 18px; }
+  @media(max-width:560px) { .score-row { grid-template-columns: 1fr; } }
+
+  .score-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    position: relative; overflow: hidden;
+  }
+  .score-card::before {
+    content: '';
+    position: absolute; top:0; left:0; right:0; height:3px;
+  }
+  .score-card.blue::before { background: linear-gradient(90deg, var(--accent), #7b5cf0); }
+  .score-card.red::before { background: linear-gradient(90deg, var(--danger), var(--warn)); }
+  .score-card.green::before { background: linear-gradient(90deg, var(--success), #3a9df5); }
+  .score-card.orange::before { background: linear-gradient(90deg, var(--warn), #f05c5c); }
+
+  .score-label { font-size: 0.72rem; font-weight: 600; color: var(--muted); letter-spacing: 0.5px; text-transform:uppercase; }
+  .score-num {
+    font-family: 'DM Serif Display', serif;
+    font-size: 2.8rem; line-height: 1;
+    margin: 8px 0 6px;
+  }
+  .score-num.blue { color: var(--accent); }
+  .score-num.red { color: var(--danger); }
+  .score-num.green { color: var(--success); }
+  .score-num.orange { color: var(--warn); }
+  .score-desc { font-size: 0.8rem; color: #475569; line-height: 1.4; }
+  .risk-badge {
+    display: inline-block; margin-top: 8px;
+    font-size: 0.72rem; font-weight: 600; padding: 3px 10px;
+    border-radius: 20px;
+  }
+  .risk-low { background: rgba(63,207,142,0.15); color: var(--success); }
+  .risk-mod { background: rgba(245,166,35,0.15); color: var(--warn); }
+  .risk-high { background: rgba(240,92,92,0.15); color: var(--danger); }
+
+  /* ── Recommendation box ── */
+  .rec-box {
+    margin-top: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .rec-box-header {
+    padding: 16px 22px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.78rem; font-weight: 600;
+    letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .rec-icon { font-size: 1rem; }
+  .rec-body { padding: 22px; }
+
+  .alert-box {
+    padding: 14px 18px;
+    border-radius: 10px;
+    font-size: 0.83rem;
+    line-height: 1.5;
+    margin-bottom: 14px;
+    display: flex; gap: 10px; align-items: flex-start;
+  }
+  .alert-box.danger { background: rgba(240,92,92,0.1); border: 1px solid rgba(240,92,92,0.25); color: #fca5a5; }
+  .alert-box.warn { background: rgba(245,166,35,0.1); border: 1px solid rgba(245,166,35,0.25); color: #fcd34d; }
+  .alert-box.info { background: rgba(79,156,249,0.1); border: 1px solid rgba(79,156,249,0.25); color: #93c5fd; }
+  .alert-box.success { background: rgba(63,207,142,0.1); border: 1px solid rgba(63,207,142,0.25); color: #6ee7b7; }
+
+  /* Drug cards */
+  .drug-cards { display: grid; gap: 12px; }
+  .drug-card {
+    background: #f8faff;
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 10px;
+    padding: 16px 20px;
+    display: flex; align-items: center; gap: 14px;
+    transition: border-color 0.2s;
+  }
+  .drug-card.preferred {
+    border-color: var(--accent);
+    background: rgba(37,99,235,0.04);
+  }
+  .drug-card.preferred-star { border-color: #7c3aed; background: rgba(124,58,237,0.04); }
+  .drug-icon {
+    width: 42px; height: 42px; border-radius: 10px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem; flex-shrink:0;
+  }
+  .drug-icon.blue { background: rgba(37,99,235,0.1); }
+  .drug-icon.purple { background: rgba(124,58,237,0.1); }
+  .drug-icon.teal { background: rgba(5,150,105,0.1); }
+  .drug-icon.orange { background: rgba(217,119,6,0.1); }
+  .drug-info { flex:1; }
+  .drug-name { font-size: 0.92rem; font-weight: 600; }
+  .drug-dose {
+    font-size: 1.05rem; font-weight: 600;
+    color: var(--accent); margin-top: 2px;
+  }
+  .drug-dose.purple { color: #7c3aed; }
+  .drug-dose.teal { color: var(--success); }
+  .drug-dose.orange { color: var(--warn); }
+  .drug-note { font-size: 0.72rem; color: #64748b; margin-top: 2px; line-height: 1.4; }
+  .pref-label {
+    font-size: 0.65rem; font-weight: 700; padding: 3px 8px;
+    border-radius: 20px; letter-spacing: 0.5px;
+    background: rgba(37,99,235,0.1); color: var(--accent);
+    align-self: flex-start; flex-shrink:0;
+  }
+  .pref-label.purple { background: rgba(124,58,237,0.1); color: #7c3aed; }
+
+  /* Drug select radio */
+  .drug-select-wrap { display:flex; align-items:center; flex-shrink:0; }
+  .drug-radio {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid rgba(0,0,0,0.15);
+    display: flex; align-items:center; justify-content:center;
+    cursor: pointer; transition: border-color 0.2s, background 0.2s;
+    flex-shrink: 0;
+    background: #fff;
+  }
+  .drug-radio:hover:not(.disabled) { border-color: var(--accent); }
+  .drug-radio.selected { border-color: var(--accent); background: var(--accent); }
+  .drug-radio.disabled { opacity:0.35; cursor:not-allowed; }
+  .radio-outer { width:100%; height:100%; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .radio-inner { width:8px; height:8px; border-radius:50%; background:#fff; display:none; }
+  .drug-radio.selected .radio-inner { display:block; }
+  .drug-card.unavailable { opacity: 0.5; }
+
+  /* Note section */
+  .note-section {
+    margin-top: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .note-section-header {
+    padding: 14px 22px;
+    background: var(--surface2);
+    border-bottom: 1px solid var(--border);
+    font-size: 0.78rem; font-weight: 600;
+    letter-spacing: 0.5px; text-transform: uppercase; color: var(--muted);
+    display: flex; align-items: center; gap: 8px;
+  }
+  .note-body { padding: 18px 22px; }
+  .note-hint { font-size: 0.76rem; color: var(--muted); margin-bottom: 10px; }
+  textarea#noteText {
+    width: 100%;
+    background: #f8faff;
+    border: 1px solid rgba(0,0,0,0.1);
+    border-radius: 8px;
+    color: var(--text);
+    font-family: 'DM Sans', 'Noto Sans TC', monospace;
+    font-size: 0.88rem;
+    padding: 12px 14px;
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.6;
+  }
+  textarea#noteText:focus { outline:none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37,99,235,0.1); }
+  #copyBtn {
+    margin-top: 10px;
+    padding: 10px 20px;
+    background: var(--accent);
+    border: none; border-radius: 8px;
+    color: #fff; font-family: inherit; font-size: 0.85rem; font-weight: 600;
+    cursor: pointer; transition: opacity 0.2s, background 0.2s;
+  }
+  #copyBtn:hover { opacity: 0.88; }
+  .disclaimer {
+    margin-top: 24px;
+    padding: 14px 18px;
+    background: #fafafa;
+    border: 1px solid rgba(0,0,0,0.08);
+    border-radius: 10px;
+    font-size: 0.72rem; color: #64748b; line-height: 1.6;
+  }
+
+  /* Reset */
+  .reset-btn {
+    margin-top: 16px;
+    background: transparent;
+    border: 1px solid rgba(0,0,0,0.12);
+    border-radius: 8px;
+    color: #64748b;
+    font-family: inherit; font-size: 0.82rem;
+    padding: 9px 18px;
+    cursor: pointer;
+    transition: border-color 0.2s, color 0.2s;
+  }
+  .reset-btn:hover { border-color: rgba(0,0,0,0.25); color: var(--text); }
+
+  /* score detail breakdown */
+  .breakdown {
+    margin-top: 12px; padding: 12px 16px;
+    background: #f8faff;
+    border-radius: 8px; border: 1px solid rgba(0,0,0,0.06);
+  }
+  .breakdown-item {
+    display: flex; justify-content: space-between;
+    font-size: 0.76rem; padding: 4px 0;
+    border-bottom: 1px solid rgba(0,0,0,0.05);
+  }
+  .breakdown-item:last-child { border: none; }
+  .breakdown-item span:first-child { color: #64748b; }
+  .breakdown-item span:last-child { font-weight: 600; }
+  .breakdown-item span.pos { color: var(--accent); }
+  .breakdown-item span.zero { color: #cbd5e1; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>AF <span>抗凝血</span> 決策輔助系統</h1>
+  <p>Atrial Fibrillation · NOAC Selection & Dosing Assistant · 2024 ESC Guidelines</p>
+  <div class="badge-row">
+    <span class="badge blue">CHA₂DS₂-VA 2024</span>
+    <span class="badge purple">HAS-BLED</span>
+    <span class="badge blue">Cockcroft-Gault</span>
+    <span class="badge">2024 ESC / ACC/AHA</span>
+  </div>
+</header>
+
+<div class="container">
+
+  <!-- Section 1: 基本資料 -->
+  <div class="section-card" id="sec1">
+    <div class="section-header" onclick="toggleSection('sec1')">
+      <div class="step-num blue">1</div>
+      <div style="flex:1">
+        <h2>基本資料</h2>
+        <p>年齡、性別、體重與腎功能 → 自動計算 CrCl</p>
+      </div>
+      <span class="chevron">▾</span>
+    </div>
+    <div class="section-body">
+      <div class="input-grid">
+        <div class="field">
+          <label>年齡 <span>歲</span></label>
+          <input type="number" id="age" min="18" max="120" placeholder="例：72">
+        </div>
+        <div class="field">
+          <label>性別</label>
+          <select id="sex">
+            <option value="">請選擇</option>
+            <option value="male">男性</option>
+            <option value="female">女性</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>體重 <span>kg</span></label>
+          <input type="number" id="weight" min="20" max="200" placeholder="例：65">
+        </div>
+        <div class="field">
+          <label>血清肌酸酐 Scr <span>mg/dL</span></label>
+          <input type="number" id="scr" min="0.1" max="20" step="0.01" placeholder="例：1.1">
+        </div>
+      </div>
+      <div class="ccr-display" id="ccrDisplay">
+        <div>
+          <div class="ccr-label">Cockcroft-Gault CrCl</div>
+          <div style="display:flex;align-items:baseline;gap:6px">
+            <div class="ccr-value" id="ccrVal">—</div>
+            <div class="ccr-unit">mL/min</div>
+          </div>
+        </div>
+        <div class="ccr-note" id="ccrNote">輸入資料後自動計算</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Section 2: 病史 -->
+  <div class="section-card" id="sec2">
+    <div class="section-header" onclick="toggleSection('sec2')">
+      <div class="step-num purple">2</div>
+      <div style="flex:1">
+        <h2>病史勾選</h2>
+        <p>共病與危險因子 → 自動計算 CHA₂DS₂-VA（2024 ESC）與 HAS-BLED</p>
+      </div>
+      <span class="chevron">▾</span>
+    </div>
+    <div class="section-body">
+
+      <div class="sub-heading">心血管與代謝疾病</div>
+      <div class="cb-grid">
+        <div class="cb-item" id="cb_chf" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>充血性心衰竭 <span class="cb-tag tag-c">C +1</span></strong>
+            <small>有心衰竭病史或 EF 降低</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_htn" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>高血壓 <span class="cb-tag tag-ch">C+1 / H+1</span></strong>
+            <small>有高血壓病史（H項：SBP>160 未控制）</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_dm" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>糖尿病 <span class="cb-tag tag-c">C +1</span></strong>
+            <small>有糖尿病病史</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_vd" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>血管疾病 <span class="cb-tag tag-c">C +1</span></strong>
+            <small>先前 MI、周邊動脈疾病或主動脈斑塊</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_stroke" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>中風/TIA/血栓史 <span class="cb-tag tag-ch">C+2 / H+1</span></strong>
+            <small>過去有腦中風、TIA 或血栓栓塞</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_valvular" onclick="toggleCbValvular(this)">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>特定瓣膜性心臟病 <span class="cb-tag" style="background:rgba(220,38,38,0.12);color:#dc2626">⚠ Warfarin Only</span></strong>
+            <small>中重度 Mitral stenosis 或機械瓣膜置換（NOAC 禁忌）</small>
+          </div>
+          </div>
+      </div>
+
+      <div class="sub-heading">腎肝功能</div>
+      <div class="cb-grid">
+        <div class="cb-item" id="cb_dialysis" onclick="toggleCb(this,'checked-warn')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>正在洗腎 / 腎臟移植 <span class="cb-tag tag-h">⚠ 禁忌</span></strong>
+            <small>HAS-BLED 腎功能異常 +1；NOAC 禁忌</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_renal" onclick="toggleCbRenal(this)">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>嚴重腎功能異常 <span class="cb-tag tag-h">H +1</span><span class="auto-tag" id="renalAutoTag" style="display:none">⚡ 自動偵測</span></strong>
+            <small>Cr &gt;2.26 mg/dL（非洗腎）— 依 Scr 自動勾選</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_liver" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>肝功能異常 <span class="cb-tag tag-h">H +1</span></strong>
+            <small>肝硬化或 Bili &gt;2x 且 AST/ALT/AP &gt;3x 正常</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_bleed" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>出血史或出血傾向 <span class="cb-tag tag-h">H +1</span></strong>
+            <small>過去重大出血或血小板低下等</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_labile" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>INR 不穩定 <span class="cb-tag tag-h">H +1</span></strong>
+            <small>TTR &lt;60%（僅適用 warfarin）</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-heading">高血壓控制</div>
+      <div class="cb-grid">
+        <div class="cb-item" id="cb_htnUnctrl" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>高血壓未控制 SBP &gt;160 mmHg <span class="cb-tag tag-h">H +1</span></strong>
+            <small>HAS-BLED H 項（另需勾選「高血壓病史」）</small>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Section 3: 特殊用藥 -->
+  <div class="section-card" id="sec3">
+    <div class="section-header" onclick="toggleSection('sec3')">
+      <div class="step-num teal">3</div>
+      <div style="flex:1">
+        <h2>特殊用藥與生活習慣</h2>
+        <p>影響 NOAC 選擇與劑量調整的藥物交互作用</p>
+      </div>
+      <span class="chevron">▾</span>
+    </div>
+    <div class="section-body">
+
+      <div class="sub-heading">出血風險藥物（HAS-BLED）</div>
+      <div class="cb-grid">
+        <div class="cb-item" id="cb_antiplatelet" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>抗血小板/NSAIDs <span class="cb-tag tag-h">H +1</span></strong>
+            <small>Aspirin、Clopidogrel 或 NSAIDs</small>
+          </div>
+        </div>
+        <div class="cb-item" id="cb_alcohol" onclick="toggleCb(this,'checked')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>大量飲酒 <span class="cb-tag tag-h">H +1</span></strong>
+            <small>≥8 drinks/週</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-heading">Dabigatran 劑量調整相關藥物</div>
+      <div class="cb-grid">
+        <div class="cb-item" id="cb_verapamil" onclick="toggleCb(this,'checked-purple')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>Verapamil 使用中</strong>
+            <small>Dabigatran 需減量至 110 mg BID</small>
+          </div>
+        </div>
+      </div>
+
+      <div class="sub-heading">Edoxaban 劑量調整相關藥物</div>
+      <div class="cb-grid">
+        <div class="cb-item" id="cb_edoxDrug" onclick="toggleCb(this,'checked-purple')">
+          <div class="cb-box"><span class="cb-check">✓</span></div>
+          <div class="cb-text">
+            <strong>Cyclosporin / Dronedarone / Erythromycin / Ketoconazole</strong>
+            <small>Edoxaban 需減量至 30 mg QD</small>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Calculate Button -->
+  <button class="calc-btn" onclick="calculate()">⚡ 計算分數並產生建議</button>
+
+  <!-- Results -->
+  <div id="results">
+    <div class="results-header">
+      <div class="dot"></div>
+      <h2>評估結果與用藥建議</h2>
+    </div>
+
+    <div class="score-row">
+      <div class="score-card blue">
+        <div class="score-label">CHA₂DS₂-VA Score <span style="font-size:0.65rem;opacity:0.7">2024 ESC · max 8</span></div>
+        <div class="score-num blue" id="rCHA">—</div>
+        <div class="score-desc" id="rCHAdesc">—</div>
+        <div id="rCHAbadge"></div>
+        <div class="breakdown" id="rCHAbd"></div>
+      </div>
+      <div class="score-card red">
+        <div class="score-label">HAS-BLED Score</div>
+        <div class="score-num" id="rHAS" style="color:var(--warn)">—</div>
+        <div class="score-desc" id="rHASdesc">—</div>
+        <div id="rHASbadge"></div>
+        <div class="breakdown" id="rHASbd"></div>
+      </div>
+    </div>
+
+    <div class="rec-box" id="recBox">
+      <div class="rec-box-header">
+        <span class="rec-icon">💊</span>
+        用藥建議
+      </div>
+      <div class="rec-body" id="recBody"></div>
+    </div>
+
+    <!-- Note for chart -->
+    <div class="note-section" id="noteSection" style="display:none">
+      <div class="note-section-header">
+        📝 病歷記錄文字（可直接複製貼上）
+      </div>
+      <div class="note-body">
+        <div class="note-hint">請先在上方藥物列表勾選實際開立的藥物，文字將自動更新。</div>
+        <textarea id="noteText" readonly></textarea>
+        <button id="copyBtn" onclick="copyNote()">📋 複製到剪貼簿</button>
+      </div>
+    </div>
+
+    <div class="disclaimer">
+      ⚠️ 本工具僅供臨床參考，不能取代醫師的臨床判斷。所有計算結果應結合完整病史、影像及實驗室數據進行綜合評估。劑量建議依據 2024 ESC AF 指引。
+    </div>
+
+    <button class="reset-btn" onclick="resetAll()">↺ 重新計算</button>
+  </div>
+
+</div>
+
+<script>
+// ── Toggle section collapse ──
+function toggleSection(id) {
+  const el = document.getElementById(id);
+  el.classList.toggle('collapsed');
+}
+
+// ── Special toggle for cb_renal (auto-lockable) ──
+function toggleCbRenal(el) {
+  if (el.classList.contains('auto-locked')) return; // auto-set, don't allow manual toggle
+  const isOn = el.classList.contains('checked');
+  if (isOn) el.classList.remove('checked');
+  else el.classList.add('checked');
+}
+
+// ── Toggle checkbox ──
+function toggleCb(el, cls) {
+  const classes = ['checked','checked-purple','checked-warn'];
+  const isOn = classes.some(c => el.classList.contains(c));
+  classes.forEach(c => el.classList.remove(c));
+  if (!isOn) el.classList.add(cls);
+}
+function isCbOn(id) {
+  const el = document.getElementById(id);
+  return el && (el.classList.contains('checked') || el.classList.contains('checked-purple') || el.classList.contains('checked-warn'));
+}
+
+// ── Auto-calculate CrCl ──
+function calcCCr() {
+  const age = parseFloat(document.getElementById('age').value);
+  const wt  = parseFloat(document.getElementById('weight').value);
+  const scr = parseFloat(document.getElementById('scr').value);
+  const sex = document.getElementById('sex').value;
+  const valEl = document.getElementById('ccrVal');
+  const noteEl = document.getElementById('ccrNote');
+  if (!age || !wt || !scr || !sex) { valEl.textContent='—'; noteEl.textContent='輸入資料後自動計算'; return null; }
+  let ccr = ((140 - age) * wt) / (72 * scr);
+  if (sex === 'female') ccr *= 0.85;
+  ccr = Math.round(ccr * 10) / 10;
+  valEl.textContent = ccr;
+  // color
+  valEl.style.color = ccr < 15 ? 'var(--danger)' : ccr < 50 ? 'var(--warn)' : 'var(--accent)';
+  if (ccr < 15) noteEl.textContent = '⚠ 嚴重腎功能不全，CrCl <15';
+  else if (ccr < 30) noteEl.textContent = '腎功能不全，需注意劑量調整';
+  else if (ccr < 50) noteEl.textContent = '輕中度腎功能不全';
+  else noteEl.textContent = '腎功能尚可';
+
+  // Auto-check cb_renal if Scr > 2.26
+  const renalEl = document.getElementById('cb_renal');
+  const renalTagEl = document.getElementById('renalAutoTag');
+  if (scr > 2.26) {
+    renalEl.classList.add('checked', 'auto-locked');
+    renalTagEl.style.display = 'inline';
+  } else {
+    // Only remove if it was auto-set (locked), don't override manual choice
+    if (renalEl.classList.contains('auto-locked')) {
+      renalEl.classList.remove('checked', 'auto-locked');
+      renalTagEl.style.display = 'none';
+    }
+  }
+  return ccr;
+}
+['age','weight','scr','sex'].forEach(id => {
+  document.getElementById(id).addEventListener('input', calcCCr);
+});
+document.getElementById('sex').addEventListener('change', calcCCr);
+
+// ── Main calculate ──
+function calculate() {
+  const age = parseFloat(document.getElementById('age').value);
+  const sex = document.getElementById('sex').value;
+  const wt  = parseFloat(document.getElementById('weight').value);
+  const scr = parseFloat(document.getElementById('scr').value);
+  const ccr = calcCCr();
+
+  if (!age || !sex || !wt || !scr) {
+    alert('請先填寫完整基本資料（年齡、性別、體重、血清肌酸酐）！');
+    return;
+  }
+
+  const valvular  = isCbOn('cb_valvular');
+  const dialysis  = isCbOn('cb_dialysis');
+  const age80     = age > 80;
+  const verapamil = isCbOn('cb_verapamil');
+  const edoxDrug  = isCbOn('cb_edoxDrug');
+
+  // ── CHA₂DS₂-VA (2024 ESC, max 8, NO sex point) ──
+  let cha = 0;
+  const chaItems = [];
+  function chaAdd(label, pts) { cha += pts; chaItems.push({label, pts}); }
+
+  if (age >= 75)      chaAdd('年齡 ≥75 歲', 2);
+  else if (age >= 65) chaAdd('年齡 65–74 歲', 1);
+  else                chaAdd('年齡 <65 歲', 0);
+
+  if (isCbOn('cb_chf'))    chaAdd('充血性心衰竭', 1);
+  if (isCbOn('cb_htn'))    chaAdd('高血壓病史', 1);
+  if (isCbOn('cb_stroke')) chaAdd('中風/TIA/血栓史', 2);
+  if (isCbOn('cb_vd'))     chaAdd('血管疾病史', 1);
+  if (isCbOn('cb_dm'))     chaAdd('糖尿病', 1);
+
+  // ── HAS-BLED ──
+  let has = 0;
+  const hasItems = [];
+  function hasAdd(label, pts) { has += pts; hasItems.push({label, pts}); }
+
+  if (isCbOn('cb_htnUnctrl'))   hasAdd('高血壓未控制 SBP>160', 1);
+  if (isCbOn('cb_dialysis'))    hasAdd('腎功能異常（洗腎）', 1);
+  else if (isCbOn('cb_renal'))  hasAdd('腎功能異常（Cr>2.26）', 1);
+  if (isCbOn('cb_liver'))       hasAdd('肝功能異常', 1);
+  if (isCbOn('cb_stroke'))      hasAdd('中風史', 1);
+  if (isCbOn('cb_bleed'))       hasAdd('出血史/傾向', 1);
+  if (isCbOn('cb_labile'))      hasAdd('INR 不穩定', 1);
+  if (age > 65)                 hasAdd('年齡 >65 歲', 1);
+  if (isCbOn('cb_antiplatelet'))hasAdd('抗血小板/NSAIDs', 1);
+  if (isCbOn('cb_alcohol'))     hasAdd('大量飲酒', 1);
+
+  const highBleed = has >= 3;
+
+  // ── Render score cards ──
+  document.getElementById('rCHA').textContent = cha;
+  document.getElementById('rHAS').textContent = has;
+
+  // CHA₂DS₂-VA interpretation (2024 ESC): ≥2 → anticoag; =1 → consider; 0 → no
+  let chaRisk='', chaColor='', chaAnticoag='';
+  if (cha >= 2) {
+    chaRisk = '建議使用口服抗凝血劑（Score ≥2）';
+    chaColor = 'risk-high'; chaAnticoag = 'yes';
+  } else if (cha === 1) {
+    chaRisk = '考慮使用抗凝血劑（Score = 1，視臨床判斷）';
+    chaColor = 'risk-mod'; chaAnticoag = 'consider';
+  } else {
+    chaRisk = '低風險 — 不建議常規抗凝血（Score = 0）';
+    chaColor = 'risk-low'; chaAnticoag = 'no';
+  }
+  document.getElementById('rCHAdesc').textContent = chaRisk;
+  document.getElementById('rCHAbadge').innerHTML = `<span class="risk-badge ${chaColor}">${cha} 分／8</span>`;
+
+  let bdHTML = '';
+  chaItems.forEach(i => {
+    const cls = i.pts > 0 ? 'pos' : 'zero';
+    bdHTML += `<div class="breakdown-item"><span>${i.label}</span><span class="${cls}">${i.pts > 0 ? '+'+i.pts : i.pts}</span></div>`;
+  });
+  document.getElementById('rCHAbd').innerHTML = bdHTML;
+
+  // HAS-BLED
+  let hasRisk='', hasColor='';
+  if (has >= 3)      { hasRisk='高出血風險（Score ≥3）— 矯正可逆因子'; hasColor='risk-high'; }
+  else if (has >= 1) { hasRisk='中出血風險 — 定期監測'; hasColor='risk-mod'; }
+  else               { hasRisk='低出血風險'; hasColor='risk-low'; }
+  document.getElementById('rHASdesc').textContent = hasRisk;
+  document.getElementById('rHASbadge').innerHTML = `<span class="risk-badge ${hasColor}">${has} 分</span>`;
+
+  let bdHTML2 = '';
+  hasItems.forEach(i => {
+    const cls = i.pts > 0 ? 'pos' : 'zero';
+    bdHTML2 += `<div class="breakdown-item"><span>${i.label}</span><span class="${cls}">${i.pts > 0 ? '+'+i.pts : i.pts}</span></div>`;
+  });
+  document.getElementById('rHASbd').innerHTML = bdHTML2;
+
+  // ── Recommendations ──
+  let recHTML = '';
+
+  // Case: valvular → Warfarin only
+  if (valvular) {
+    recHTML += `<div class="alert-box danger">⚠️ 患者有<strong>特定瓣膜性心臟病</strong>（中重度 Mitral stenosis 或機械瓣膜），依 2024 ESC 指引 <strong>NOAC 為禁忌</strong>，應使用 <strong>Warfarin</strong>。</div>`;
+    recHTML += buildDrugCards([{
+      name:'Warfarin', nameZh:'（可邁丁）', icon:'🩸', iconClass:'orange',
+      dose:'個別化調整 INR 2–3', note:'目標 INR 2.0–3.0；機械瓣膜依型號調整',
+      preferred: true, prefLabel:'唯一選擇', prefCls:'', drugKey:'warfarin', drugDisplay:'Warfarin', drugDose:'target INR 2-3'
+    }], ccr, wt, scr);
+    finalize(recHTML, cha, has, valvular, dialysis, ccr, wt, scr, age);
+    return;
+  }
+
+  // Case: dialysis
+  if (dialysis) {
+    recHTML += `<div class="alert-box danger">🚫 患者目前接受透析治療，<strong>不建議使用 NOAC</strong>。請考慮個別化評估（如 Warfarin），並諮詢腎臟科。</div>`;
+    recHTML += buildDrugCards([{
+      name:'Warfarin', nameZh:'（可邁丁）', icon:'🩸', iconClass:'orange',
+      dose:'個別化調整 INR 2–3', note:'洗腎患者使用 NOAC 證據不足，Warfarin 為替代選項',
+      preferred: true, prefLabel:'建議替代', prefCls:'', drugKey:'warfarin', drugDisplay:'Warfarin', drugDose:'target INR 2-3'
+    }], ccr, wt, scr);
+    finalize(recHTML, cha, has, valvular, dialysis, ccr, wt, scr, age);
+    return;
+  }
+
+  // Case: score too low
+  if (chaAnticoag === 'no') {
+    recHTML += `<div class="alert-box info">ℹ️ CHA₂DS₂-VA = 0，目前<strong>不建議常規使用抗凝血劑</strong>。每年重新評估。</div>`;
+    document.getElementById('recBody').innerHTML = recHTML;
+    document.getElementById('noteSection').style.display = 'none';
+    document.getElementById('results').classList.add('show');
+    document.getElementById('results').scrollIntoView({behavior:'smooth', block:'start'});
+    return;
+  }
+
+  if (chaAnticoag === 'consider') {
+    recHTML += `<div class="alert-box warn">⚠️ CHA₂DS₂-VA = 1，是否使用抗凝血劑請依臨床判斷與患者意願決定。</div>`;
+  } else {
+    recHTML += `<div class="alert-box success">✅ CHA₂DS₂-VA ≥2，建議使用口服抗凝血劑（優先 NOAC）。</div>`;
+  }
+  if (highBleed) {
+    recHTML += `<div class="alert-box warn">⚠️ HAS-BLED ≥3 屬高出血風險。<strong>高出血風險不是停用抗凝血劑的理由</strong>，應積極矯正可逆因子。</div>`;
+  }
+  if (age80 || highBleed) {
+    recHTML += `<div class="alert-box info">⭐ 年齡 >80 歲 或 HAS-BLED ≥3 → <strong>優先建議 Apixaban</strong>（腸胃道出血風險相對低）。</div>`;
+  }
+
+  // ── Drug dose logic ──
+  // Apixaban
+  let apixDose = '5 mg BID', apixNote = '標準劑量';
+  let apixRedux = 0;
+  if (age >= 80) apixRedux++;
+  if (wt <= 60)  apixRedux++;
+  if (scr >= 1.5) apixRedux++;
+  if (apixRedux >= 2) { apixDose = '2.5 mg BID'; apixNote = '減量（≥2 項：年齡≥80、體重≤60kg、Scr≥1.5）'; }
+  const apixOk = true;
+
+  // Rivaroxaban
+  let rivarDose = '20 mg QD', rivarNote = '隨餐服用';
+  let rivarOk = true;
+  if (ccr && ccr >= 15 && ccr < 50) { rivarDose = '15 mg QD'; rivarNote = 'CrCl 15–49 → 減量，隨餐服用'; }
+  if (ccr && ccr < 15) { rivarDose = '不建議'; rivarNote = 'CrCl <15，禁用'; rivarOk = false; }
+
+  // Dabigatran
+  let dabigDose = '150 mg BID', dabigNote = '標準劑量';
+  let dabigOk = true;
+  if (age >= 80) { dabigDose = '110 mg BID'; dabigNote = '年齡 ≥80 → 減量'; }
+  else if (verapamil) { dabigDose = '110 mg BID'; dabigNote = '併用 Verapamil → 減量'; }
+  else if (age >= 75 || (ccr && ccr >= 30 && ccr <= 50)) { dabigDose = '110 mg BID'; dabigNote = '年齡75–80 或 CrCl 30–50 → 減量'; }
+  if (ccr && ccr < 30) { dabigDose = '不建議'; dabigNote = 'CrCl <30，禁用'; dabigOk = false; }
+
+  // Edoxaban
+  let edoxDose = '60 mg QD', edoxNote = '標準劑量';
+  let edoxOk = true;
+  if (edoxDrug || (ccr && ccr >= 15 && ccr <= 50) || wt <= 60) {
+    edoxDose = '30 mg QD';
+    let r = [];
+    if (ccr && ccr >= 15 && ccr <= 50) r.push('CrCl 15–50');
+    if (wt <= 60) r.push('體重≤60kg');
+    if (edoxDrug) r.push('P-gp 抑制劑');
+    edoxNote = '減量：' + r.join('、');
+  }
+  if (ccr && ccr < 15) { edoxDose = '不建議'; edoxNote = 'CrCl <15，禁用'; edoxOk = false; }
+
+  const isPreferred = age80 || highBleed;
+
+  const drugs = [
+    { name:'Apixaban', nameZh:'（艾必克斑）', icon:'💊', iconClass:'blue',
+      dose: apixDose, note: apixNote,
+      preferred: isPreferred && apixOk, prefLabel:'優先推薦', prefCls:'',
+      ok: apixOk, drugKey:'apixaban', drugDisplay:'Apixaban', drugDose: apixDose },
+    { name:'Rivaroxaban', nameZh:'（拜瑞妥）', icon:'💊', iconClass:'orange',
+      dose: rivarDose, note: rivarNote,
+      preferred: false, prefLabel:'', prefCls:'',
+      ok: rivarOk, drugKey:'rivaroxaban', drugDisplay:'Rivaroxaban', drugDose: rivarDose },
+    { name:'Dabigatran', nameZh:'（普栓達）', icon:'💊', iconClass:'purple',
+      dose: dabigDose, note: dabigNote,
+      preferred: false, prefLabel:'', prefCls:'',
+      ok: dabigOk, drugKey:'dabigatran', drugDisplay:'Dabigatran', drugDose: dabigDose },
+    { name:'Edoxaban', nameZh:'（里先安）', icon:'💊', iconClass:'teal',
+      dose: edoxDose, note: edoxNote,
+      preferred: false, prefLabel:'', prefCls:'',
+      ok: edoxOk, drugKey:'edoxaban', drugDisplay:'Edoxaban', drugDose: edoxDose },
+  ];
+
+  recHTML += buildDrugCards(drugs, ccr, wt, scr);
+  finalize(recHTML, cha, has, valvular, dialysis, ccr, wt, scr, age);
+}
+
+function buildDrugCards(drugs, ccr, wt, scr) {
+  let html = `<div class="drug-cards" style="margin-top:16px">`;
+  drugs.forEach((d, idx) => {
+    const isUnavailable = d.dose === '不建議';
+    const cardCls = isUnavailable ? 'drug-card unavailable' : (d.preferred ? 'drug-card preferred' : 'drug-card');
+    const doseCls = `drug-dose ${d.iconClass}`;
+    html += `
+    <div class="${cardCls}" id="dcard_${d.drugKey || idx}">
+      <div class="drug-select-wrap">
+        <div class="drug-radio ${isUnavailable ? 'disabled' : ''}" id="dsel_${d.drugKey || idx}" onclick="${isUnavailable ? '' : `selectDrug('${d.drugKey || idx}','${d.drugDisplay}','${d.drugDose}')`}">
+          <div class="radio-outer"><div class="radio-inner"></div></div>
+        </div>
+      </div>
+      <div class="drug-icon ${d.iconClass}">${d.icon}</div>
+      <div class="drug-info">
+        <div class="drug-name">${d.name}<span style="font-weight:400;color:var(--muted);font-size:0.8rem"> ${d.nameZh}</span>${d.preferred ? ' ⭐' : ''}</div>
+        <div class="${doseCls}">${d.dose}</div>
+        <div class="drug-note">${d.note}</div>
+      </div>
+      ${d.preferred ? `<span class="pref-label ${d.prefCls}">${d.prefLabel}</span>` : ''}
+      ${isUnavailable ? '<span class="pref-label" style="background:rgba(220,38,38,0.1);color:#dc2626">禁用</span>' : ''}
+    </div>`;
+  });
+  html += `</div>`;
+  if (ccr) {
+    html += `<div style="margin-top:12px;font-size:0.76rem;color:#64748b">Cockcroft-Gault CrCl：<strong style="color:var(--accent)">${ccr} mL/min</strong>　體重：${wt} kg　Scr：${scr} mg/dL</div>`;
+  }
+  return html;
+}
+
+// Track selected drug
+let selectedDrug = { key:'', display:'', dose:'' };
+function selectDrug(key, display, dose) {
+  selectedDrug = { key, display, dose };
+  // Update radio UI
+  document.querySelectorAll('.drug-radio').forEach(el => el.classList.remove('selected'));
+  const el = document.getElementById('dsel_' + key);
+  if (el) el.classList.add('selected');
+  updateNote();
+}
+
+function finalize(recHTML, cha, has, valvular, dialysis, ccr, wt, scr, age) {
+  selectedDrug = { key:'', display:'', dose:'' };
+  document.getElementById('recBody').innerHTML = recHTML;
+  document.getElementById('noteSection').style.display = 'block';
+  updateNote(cha, has, valvular);
+  // store for note generation
+  window._lastResult = { cha, has, valvular, dialysis };
+  document.getElementById('results').classList.add('show');
+  document.getElementById('results').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function updateNote() {
+  const r = window._lastResult || {};
+  const valvularStr = r.valvular ? 'valvular' : 'non-valvular';
+  const drugStr = selectedDrug.display
+    ? `s/p ${selectedDrug.display} ${selectedDrug.dose}`
+    : 's/p [請勾選藥物]';
+  const noteText = `Atrial fibrillation, ${valvularStr} heart disease, CHA₂DS₂-VA ${r.cha ?? '—'} pts, HAS-BLED ${r.has ?? '—'} pts, ${drugStr}`;
+  document.getElementById('noteText').value = noteText;
+}
+
+function copyNote() {
+  const ta = document.getElementById('noteText');
+  ta.select();
+  ta.setSelectionRange(0, 99999);
+  try {
+    document.execCommand('copy');
+    const btn = document.getElementById('copyBtn');
+    btn.textContent = '✓ 已複製！';
+    btn.style.background = 'var(--success)';
+    setTimeout(() => { btn.textContent = '📋 複製到剪貼簿'; btn.style.background = ''; }, 2000);
+  } catch(e) {
+    navigator.clipboard.writeText(ta.value);
+  }
+}
+
+// ── Special toggle for cb_valvular ──
+function toggleCbValvular(el) {
+  const isOn = el.classList.contains('checked-warn');
+  el.classList.remove('checked','checked-purple','checked-warn');
+  if (!isOn) el.classList.add('checked-warn');
+}
+
+function resetAll() {
+  ['age','weight','scr'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('sex').value = '';
+  document.getElementById('ccrVal').textContent = '—';
+  document.getElementById('ccrNote').textContent = '輸入資料後自動計算';
+  ['cb_chf','cb_htn','cb_dm','cb_vd','cb_stroke','cb_valvular','cb_dialysis','cb_renal','cb_liver','cb_bleed','cb_labile','cb_htnUnctrl','cb_antiplatelet','cb_alcohol','cb_verapamil','cb_edoxDrug'].forEach(id => {
+    const el = document.getElementById(id);
+    el.classList.remove('checked','checked-purple','checked-warn','auto-locked');
+  });
+  document.getElementById('renalAutoTag').style.display = 'none';
+  document.getElementById('noteSection').style.display = 'none';
+  document.getElementById('results').classList.remove('show');
+  selectedDrug = { key:'', display:'', dose:'' };
+  window._lastResult = null;
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+</script>
+</body>
+</html>
